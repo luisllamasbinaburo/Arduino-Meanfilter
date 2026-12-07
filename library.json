@@ -1,0 +1,25 @@
+{
+  "name": "MeanFilterLib",
+  "version": "1.0.1",
+  "description": "Moving mean filter with a circular buffer and constant-time updates.",
+  "keywords": [
+    "filter",
+    "mean",
+    "moving-average",
+    "signal"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/luisllamasbinaburo/Arduino-Meanfilter.git"
+  },
+  "authors": [
+    {
+      "name": "Luis Llamas",
+      "url": "https://www.luisllamas.es"
+    }
+  ],
+  "license": "Apache-2.0",
+  "frameworks": "arduino",
+  "platforms": "*",
+  "headers": "MeanFilterLib.h"
+}
