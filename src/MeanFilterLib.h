@@ -1,85 +1,63 @@
-/***************************************************
-Copyright (c) 2017 Luis Llamas
-(www.luisllamas.es)
+/* Copyright (c) 2017 Luis Llamas. Licensed under Apache-2.0. */
+#ifndef MEAN_FILTER_LIB_H
+#define MEAN_FILTER_LIB_H
+#include <stddef.h>
+#include <new>
 
-Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License
- ****************************************************/
-
-#ifndef _MeanFilterLIB_h
-#define _MeanFilterLIB_h
-
-#if defined(ARDUINO) && ARDUINO >= 100
-	#include "Arduino.h"
-#else
-	#include "WProgram.h"
-#endif
-
+// T must hold the sum of all samples in the window, not just one sample.
 template <typename T>
-class MeanFilter
-{
+class MeanFilter {
 public:
-	MeanFilter<T>(const size_t windowSize);
-	T AddValue(const T value);
-	T GetFiltered();
+  MeanFilter(size_t windowSize)
+      : _items(0), _windowSize(windowSize ? windowSize : 1),
+        _count(0), _next(0), _sum(T()) {
+    _items = new (std::nothrow) T[_windowSize]();
+  }
+  ~MeanFilter() { delete[] _items; }
 
+  MeanFilter(const MeanFilter& other)
+      : _items(new (std::nothrow) T[other._windowSize]()),
+        _windowSize(other._windowSize), _count(0), _next(0), _sum(T()) {
+    if (_items && other._items) {
+      for (size_t i = 0; i < _windowSize; ++i) _items[i] = other._items[i];
+      _count = other._count;
+      _next = other._next;
+      _sum = other._sum;
+    }
+  }
+  MeanFilter& operator=(const MeanFilter& other) {
+    if (this != &other) {
+      MeanFilter replacement(other);
+      if (replacement._items) swap(replacement);
+    }
+    return *this;
+  }
+  T AddValue(const T value) {
+    if (!_items) return T();
+    // Remove first: a temporary N+1-sample sum could overflow unnecessarily.
+    if (_count == _windowSize) _sum -= _items[_next];
+    else ++_count;
+    _sum += value;
+    _items[_next] = value;
+    if (++_next == _windowSize) _next = 0;
+    return GetFiltered();
+  }
+  T GetFiltered() {
+    // A signed divisor preserves negative integer results.
+    return _count ? static_cast<T>(_sum / static_cast<ptrdiff_t>(_count)) : T();
+  }
 private:
-	T* _items;
-	T* _accessor;
-	int _windowSize;
-	int _count;
-	T _sum;
-
-	void addToBuffer(const T value);
-	void incCounter();
+  T* _items;
+  size_t _windowSize;
+  size_t _count;
+  size_t _next;
+  T _sum;
+  void swap(MeanFilter& other) {
+    T* items = _items; _items = other._items; other._items = items;
+    size_t size = _windowSize; _windowSize = other._windowSize; other._windowSize = size;
+    size_t count = _count; _count = other._count; other._count = count;
+    size_t next = _next; _next = other._next; other._next = next;
+    T sum = _sum; _sum = other._sum; other._sum = sum;
+  }
 };
-
-template<typename T>
-MeanFilter<T>::MeanFilter(const size_t windowSize)
-{
-	_items = new T[windowSize];
-	_accessor = _items;
-	_windowSize = windowSize;
-	_count = 0;
-}
-
-template<typename T>
-T MeanFilter<T>::AddValue(const T value)
-{
-	_sum += value;
-
-	if (_count >= _windowSize)
-		_sum -= *_accessor;
-
-	addToBuffer(value);
-	incCounter();
-
-	return GetFiltered();
-}
-
-template<typename T>
-T MeanFilter<T>::GetFiltered()
-{
-	return (_sum / _count);
-}
-
-template<typename T>
-inline void MeanFilter<T>::addToBuffer(const T value)
-{
-	*_accessor = value;
-	
-	++_accessor;
-	if (_accessor >= _items + _windowSize)
-		_accessor = _items;
-
-}
-
-template<typename T>
-inline void MeanFilter<T>::incCounter()
-{
-	if (_count < _windowSize)
-		++_count;
-}
-
 #endif

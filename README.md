@@ -1,111 +1,172 @@
-# Librería Arduino Mean Filter
-La librería Mean Filter implementa un filtro de media móvil. La librería almacena los N últimos elementos de la ventana y calcula la media. Se emplea un buffer circular para mantener la eficiencia alta.
+# Mean Filter
 
-Más información https://www.luisllamas.es/libreria-arduino-mean-filter/
+A small Arduino C++ library for smoothing samples with a moving arithmetic mean.
 
-## Instrucciones de uso
-La clase Mean Filter emplea templates para permitir funcionar con distintos tipos (int, long, float,…). No obstante, hay que tener en cuenta que el filtro almacena N valores del tipo seleccionado, lo que puede causar desbordamiento si los valores filtrados y/o N son grandes. En este caso, hay que instanciar el filtro en un tipo de tamaño superior al de la señal filtrada (por ejemplo long para valores int).
+![Mean Filter banner](docs/images/banner.svg)
 
-### Constructor
-El filtro de media móvil se instancia a través de su constructor que recibe el tamaño de la ventana como único parámetro.
-```c++
-MeanFilter<T> meanFilter(windowSize);
-```
+[![CI](https://github.com/luisllamasbinaburo/Arduino-Meanfilter/actions/workflows/ci.yml/badge.svg)](https://github.com/luisllamasbinaburo/Arduino-Meanfilter/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-### Uso del filtro
-```c++
-// Añadir un nuevo valor al filtro y devolver el valor filtrado
-meanFilter.AddValue(value);
- 
-//Obtiene el ultimo valor filtrado (el mismo que el devuelto al añadir el valor al filtro)
-meanFilter.GetFiltered();
-```
+A circular buffer remembers the last N samples. Each update removes the oldest
+sample from a running sum and adds the new one, so processing time stays constant
+as the window grows. Use it for noisy sensor readings when a short response delay
+is acceptable.
 
+- **Constant update cost:** O(1) processing and O(N) sample storage.
+- **Numeric templates:** integer, float and double samples.
+- **Partial-window startup:** average only the samples received so far.
+- **Independent copies:** each filter owns and releases its buffer.
+- **Native C++ support:** the header has no Arduino dependency.
 
-## Ejemplos
-La librería Mean Filter incluye los siguientes ejemplos para ilustrar su uso.
-* MeanFilterLong: Ejemplo de ordenación para variables long.
-```c++
-#include "MeanFilterLib.h"
+## Contents
 
-// Simula la captura de un sensor o la lectura de un sensor
-int values[] = { 7729, 7330, 10075, 10998, 11502, 11781, 12413, 12530, 14070, 13789, 18186, 14401, 16691, 16654, 17424, 21104, 17230, 20656, 21584, 21297, 19986, 20808, 19455, 24029, 21455, 21350, 19854, 23476, 19349, 16996, 20546, 17187, 15548, 9179, 8586, 7095, 9718, 5148, 4047, 3873, 4398, 2989, 3848, 2916, 1142, 2427, 250, 2995, 1918, 4297, 617, 2715, 1662, 1621, 960, 500, 2114, 2354, 2900, 4878, 8972, 9460, 11283, 16147, 16617, 16778, 18711, 22036, 28432, 29756, 24944, 27199, 27760, 30706, 31671, 32185, 32290, 30470, 32616, 32075, 32210, 28822, 30823, 29632, 29157, 31585, 24133, 23245, 22516, 18513, 18330, 15450, 12685, 11451, 11280, 9116, 7975, 8263, 8203, 4641, 5232, 5724, 4347, 4319, 3045, 1099, 2035, 2411, 1727, 852, 1134, 966, 2838, 6033, 2319, 3294, 3587, 9076, 5194, 6725, 6032, 6444, 10293, 9507, 10881, 11036, 12789, 12813, 14893, 16465, 16336, 16854, 19249, 23126, 21461, 18657, 20474, 24871, 20046, 22832, 21681, 21978, 23053, 20569, 24801, 19045, 20092, 19470, 18446, 18851, 18210, 15078, 16309, 15055, 14427, 15074, 10776, 14319, 14183, 7984, 8344, 7071, 9675, 5985, 3679, 2321, 6757, 3291, 5003, 1401, 1724, 1857, 2605, 803, 2742, 2971, 2306, 3722, 3332, 4427, 5762, 5383, 7692, 8436, 13660, 8018, 9303, 10626, 16171, 14163, 17161, 19214, 21171, 17274, 20616, 18281, 21171, 18220, 19315, 22558, 21393, 22431, 20186, 24619, 21997, 23938, 20029, 20694, 20648, 21173, 20377, 19147, 18578, 16839, 15735, 15907, 18059, 12111, 12178, 11201, 10577, 11160, 8485, 7065, 7852, 5865, 4856, 3955, 6803, 3444, 1616, 717, 3105, 704, 1473, 1948, 4534, 5800, 1757, 1038, 2435, 4677, 8155, 6870, 4611, 5372, 6304, 7868, 10336, 9091 };
-size_t valuesLength = sizeof(values) / sizeof(values[0]);
+- [Quick start](#quick-start)
+- [Installation](#installation)
+- [How it works](#how-it-works)
+- [Choosing a window and type](#choosing-a-window-and-type)
+- [API reference](#api-reference)
+- [Examples and platforms](#examples-and-platforms)
+- [Tests and reproducible plots](#tests-and-reproducible-plots)
+- [License](#license)
 
-int getMeasure()
-{
-	size_t static index = 0;
-	index++;
-	return values[index - 1];
+## Quick start
+
+An Arduino Uno and USB cable are enough; no sensor or external wiring is needed.
+Upload the complete sketch below and open Serial Monitor at **115200 baud**:
+
+```cpp
+#include <MeanFilterLib.h>
+
+MeanFilter<long> filter(5);
+
+void setup() {
+  Serial.begin(115200);
 }
 
-// Instanciar filtro media movil con ventana tamaño 5
-MeanFilter<long> meanFilter(5);
-
-void setup()
-{
-	Serial.begin(115200);
-
-	for (size_t index = 0; index < valuesLength; index++)
-	{
-		// Obtener medicion simulada
-		int rawMeasure = getMeasure();
-
-		// Calcular filtro
-		int mean = meanFilter.AddValue(rawMeasure);
-
-		// Mostrar resultados
-		// Emplear Serial Plotter para visualización gráfica
-		Serial.print(rawMeasure);
-		Serial.print("\t");
-		Serial.println(mean);
-	}
-}
-
-void loop()
-{  
+void loop() {
+  Serial.println(filter.AddValue(100L));
+  delay(20);
 }
 ```
 
-* MeanFilterFloat: Ejemplo de ordenación para variables float.
-```c++
-#include "MeanFilterLib.h"
+The output is 100 from the first sample. This is the [Minimal example](examples/Minimal/Minimal.ino).
+For a changing signal, open Serial Plotter with either supplied data example.
 
-// Simula la captura de un sensor o la lectura de un sensor
-float values[] = { 7729, 7330, 10075, 10998, 11502, 11781, 12413, 12530, 14070, 13789, 18186, 14401, 16691, 16654, 17424, 21104, 17230, 20656, 21584, 21297, 19986, 20808, 19455, 24029, 21455, 21350, 19854, 23476, 19349, 16996, 20546, 17187, 15548, 9179, 8586, 7095, 9718, 5148, 4047, 3873, 4398, 2989, 3848, 2916, 1142, 2427, 250, 2995, 1918, 4297, 617, 2715, 1662, 1621, 960, 500, 2114, 2354, 2900, 4878, 8972, 9460, 11283, 16147, 16617, 16778, 18711, 22036, 28432, 29756, 24944, 27199, 27760, 30706, 31671, 32185, 32290, 30470, 32616, 32075, 32210, 28822, 30823, 29632, 29157, 31585, 24133, 23245, 22516, 18513, 18330, 15450, 12685, 11451, 11280, 9116, 7975, 8263, 8203, 4641, 5232, 5724, 4347, 4319, 3045, 1099, 2035, 2411, 1727, 852, 1134, 966, 2838, 6033, 2319, 3294, 3587, 9076, 5194, 6725, 6032, 6444, 10293, 9507, 10881, 11036, 12789, 12813, 14893, 16465, 16336, 16854, 19249, 23126, 21461, 18657, 20474, 24871, 20046, 22832, 21681, 21978, 23053, 20569, 24801, 19045, 20092, 19470, 18446, 18851, 18210, 15078, 16309, 15055, 14427, 15074, 10776, 14319, 14183, 7984, 8344, 7071, 9675, 5985, 3679, 2321, 6757, 3291, 5003, 1401, 1724, 1857, 2605, 803, 2742, 2971, 2306, 3722, 3332, 4427, 5762, 5383, 7692, 8436, 13660, 8018, 9303, 10626, 16171, 14163, 17161, 19214, 21171, 17274, 20616, 18281, 21171, 18220, 19315, 22558, 21393, 22431, 20186, 24619, 21997, 23938, 20029, 20694, 20648, 21173, 20377, 19147, 18578, 16839, 15735, 15907, 18059, 12111, 12178, 11201, 10577, 11160, 8485, 7065, 7852, 5865, 4856, 3955, 6803, 3444, 1616, 717, 3105, 704, 1473, 1948, 4534, 5800, 1757, 1038, 2435, 4677, 8155, 6870, 4611, 5372, 6304, 7868, 10336, 9091 };
-size_t valuesLength = sizeof(values) / sizeof(values[0]);
+## Installation
 
-float getMeasure()
-{
-	size_t static index = 0;
-	index++;
-	return values[index - 1];
-}
+In Arduino IDE, search for **MeanFilterLib** in Library Manager. Alternatively,
+download this repository as a ZIP and select
+**Sketch > Include Library > Add .ZIP Library**.
 
-// Instanciar filtro media movil con ventana tamaño 5
-MeanFilter<float> meanFilter(5);
+For PlatformIO, add the repository to your existing project's configuration:
 
-void setup()
-{
-	Serial.begin(115200);
-
-	for (size_t index = 0; index < valuesLength; index++)
-	{
-		// Obtener medicion simulada
-		float rawMeasure = getMeasure();
-
-		// Calcular filtro
-		float mean = meanFilter.AddValue(rawMeasure);
-
-		// Mostrar resultados
-		// Emplear Serial Plotter para visualización gráfica
-		Serial.print(rawMeasure);
-		Serial.print("\t");
-		Serial.println(mean);
-	}
-}
-
-void loop()
-{  
-}
+```ini
+lib_deps =
+    https://github.com/luisllamasbinaburo/Arduino-Meanfilter.git
 ```
+
+Include `MeanFilterLib.h`. No external libraries are required.
+The repository version is **1.0.1**; a release tag is needed for registry updates.
+
+## How it works
+
+![Raw input and filtered result](docs/images/signal-response.svg)
+
+This plot is generated from the production header with a five-sample
+`MeanFilter<double>`. The input contains deterministic noise and a level change.
+The [CSV data](docs/images/signal-response.csv) is included.
+
+For a window of three and samples 3, 9, 6, 12, the outputs are 3, 6, 6, 9.
+The fourth value replaces 3, so the final average is (9 + 6 + 12) / 3.
+No zero padding is added during startup.
+
+```text
+remove oldest sample when the window is full
+add new sample to sum and overwrite its circular-buffer slot
+advance the slot index
+return sum / number of stored samples
+```
+
+`GetFiltered()` returns zero before the first sample.
+A zero-sized window is normalized to one, so it behaves as a pass-through filter.
+An integer result truncates toward zero: (-9 + -4) / 2 returns -6.
+
+## Choosing a window and type
+
+| Choice | Effect |
+| --- | --- |
+| Larger N | More smoothing, more RAM and slower response to changes |
+| N = 1 | Each result equals the new sample |
+| `long` for 10-bit ADC input | More room for the running sum than AVR `int` |
+| `float` / `double` | Fractional results; finite precision can accumulate drift |
+
+**The accumulator has type T.** Select a type that can hold the sum of an entire
+window, including intermediate subtraction/addition results. On an AVR,
+a window of 100 samples at 1023 needs a sum of 102300, which does not fit a
+16-bit `int`; use `MeanFilter<long>`. Unsigned types require nonnegative samples.
+
+The sample buffer uses `N * sizeof(T)` bytes plus allocator overhead and filter
+state. It is allocated once at construction and freed at destruction.
+For N = 5, a typical AVR `long` buffer uses 20 bytes, a `float` buffer 20 bytes,
+and an AVR `int` buffer 10 bytes. Object/pointer sizes vary by board.
+Copy construction and assignment allocate another independent buffer and cost O(N).
+
+Avoid constructing large filters on small boards. If allocation returns null,
+`AddValue` and `GetFiltered` return zero; failed copy assignment keeps the existing
+destination unchanged. There is no separate allocation-status method.
+A moving mean reduces random noise but spreads isolated spikes across the window;
+a median filter is often more suitable for isolated outliers.
+
+## API reference
+
+| Member | Behavior |
+| --- | --- |
+| `MeanFilter<T>(size_t windowSize)` | Allocate a window; zero is normalized to one |
+| `T AddValue(const T value)` | Add one sample and return the updated mean |
+| `T GetFiltered()` | Read the current mean without adding a sample; zero when empty |
+| Copy constructor / assignment | Copy sample history into an independent buffer |
+| Destructor | Release the owned buffer |
+
+The original constructor and method names are preserved. There is no resize or
+reset method; create a new filter when a fresh history is needed.
+
+## Examples and platforms
+
+| Sketch | Purpose | Extra hardware |
+| --- | --- | --- |
+| [Minimal](examples/Minimal/Minimal.ino) | Complete constant-input sketch | None |
+| [MeanFilterLong](examples/MeanFilterLong/MeanFilterLong.ino) | Repeatable integer signal for Serial Plotter | None |
+| [MeanFilterFloat](examples/MeanFilterFloat/MeanFilterFloat.ino) | Fractional samples for Serial Plotter | None |
+
+The library is architecture-independent C++11. CI compiles all examples for
+Arduino Uno (AVR), NodeMCU 1.0 (ESP8266) and generic ESP32 Dev Module.
+The native suite runs without hardware; successful compilation does not establish
+physical-board runtime testing.
+
+## Tests and reproducible plots
+
+```sh
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Regression tests cover local initialization, empty reads, zero/one-sized windows,
+negative integers, fractional samples, large counts with small sample types,
+buffer wraps, large values and independent copies. Linux CI also enables address
+and undefined-behavior sanitizers.
+
+The [native simulator](tools/simulator/README.md) processes the actual header and
+exports the SVG and CSV shown above. Regenerate from the repository root:
+
+```sh
+./build/tools/simulator/mean_filter_simulator docs/images
+```
+
+For Visual Studio builds use
+`build/tools/simulator/Release/mean_filter_simulator.exe docs/images`.
+
+## License
+
+[Apache License 2.0](LICENSE). Created by [Luis Llamas](https://www.luisllamas.es).
+See the [original article](https://www.luisllamas.es/libreria-arduino-mean-filter/).
